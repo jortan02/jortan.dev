@@ -1,7 +1,7 @@
 import { InferenceClient } from "@huggingface/inference";
 import { QdrantClient } from "@qdrant/js-client-rest";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { generateText } from "ai";
+import { generateText, stepCountIs } from "ai";
 import config from "config.json";
 import { NextResponse } from 'next/server';
 import { createSystemPrompt } from "@/lib/prompts";
@@ -35,12 +35,14 @@ export async function POST(req: Request) {
 				},
 			},
 		},
-		maxSteps: 5,
+		stopWhen: stepCountIs(5),
     });
 
     let retrievedContexts: string[] = [];
     if (result.steps[0]?.toolResults?.length) {
-        retrievedContexts = result.steps[0].toolResults.flatMap(toolResult => toolResult.result);
+        retrievedContexts = result.steps[0].toolResults.flatMap(
+            (toolResult) => toolResult.output
+        ) as string[];
     }
 
     return NextResponse.json({

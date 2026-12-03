@@ -12,7 +12,7 @@ import { ArrowDown, ThumbsDown, ThumbsUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAutoScroll } from "@/hooks/use-auto-scroll";
 import { Button } from "@/components/ui/button";
-import { type Message } from "@/components/ui/chat-message";
+import { textFromParts, type Message, type ToolPart } from "@/components/ui/chat-message";
 import { CopyButton } from "@/components/ui/copy-button";
 import { MessageInput } from "@/components/ui/message-input";
 import { MessageList } from "@/components/ui/message-list";
@@ -43,7 +43,7 @@ interface ChatPropsWithoutSuggestions extends ChatPropsBase {
 }
 
 interface ChatPropsWithSuggestions extends ChatPropsBase {
-	append: (message: { role: "user"; content: string }) => void;
+	append: (message: { text: string }) => void;
 	suggestions: string[];
 }
 
@@ -86,53 +86,22 @@ export function Chat({
 		let needsUpdate = false;
 		let updatedMessage = { ...lastAssistantMessage };
 
-		if (lastAssistantMessage.toolInvocations) {
-			const updatedToolInvocations =
-				lastAssistantMessage.toolInvocations.map((toolInvocation) => {
-					if (toolInvocation.state === "call") {
-						needsUpdate = true;
-						return {
-							...toolInvocation,
-							state: "result",
-							result: {
-								content: "Tool execution was cancelled",
-								__cancelled: true, // Special marker to indicate cancellation
-							},
-						} as const;
-					}
-					return toolInvocation;
-				});
-
-			if (needsUpdate) {
-				updatedMessage = {
-					...updatedMessage,
-					toolInvocations: updatedToolInvocations,
-				};
-			}
-		}
-
-		if (
-			lastAssistantMessage.parts &&
-			lastAssistantMessage.parts.length > 0
-		) {
-			const updatedParts = lastAssistantMessage.parts.map((part: any) => {
+		if (lastAssistantMessage.parts.length > 0) {
+			const updatedParts = lastAssistantMessage.parts.map((part) => {
 				if (
-					part.type === "tool-invocation" &&
-					part.toolInvocation &&
-					part.toolInvocation.state === "call"
+					part.type.startsWith("tool-") &&
+					((part as ToolPart).state === "input-streaming" ||
+						(part as ToolPart).state === "input-available")
 				) {
 					needsUpdate = true;
 					return {
 						...part,
-						toolInvocation: {
-							...part.toolInvocation,
-							state: "result",
-							result: {
-								content: "Tool execution was cancelled",
-								__cancelled: true,
-							},
+						state: "output-available",
+						output: {
+							content: "Tool execution was cancelled",
+							__cancelled: true, // Special marker to indicate cancellation
 						},
-					};
+					} as ToolPart;
 				}
 				return part;
 			});
@@ -162,7 +131,7 @@ export function Chat({
 				<>
 					<div className="border-r pr-1">
 						<CopyButton
-							content={message.content}
+							content={textFromParts(message.parts)}
 							copyMessage="Copied response to clipboard!"
 						/>
 					</div>
@@ -187,7 +156,7 @@ export function Chat({
 				</>
 			) : (
 				<CopyButton
-					content={message.content}
+					content={textFromParts(message.parts)}
 					copyMessage="Copied response to clipboard!"
 				/>
 			),

@@ -1,7 +1,7 @@
 import { InferenceClient } from "@huggingface/inference";
 import { QdrantClient } from "@qdrant/js-client-rest";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { streamText } from "ai";
+import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
 import { createSystemPrompt } from "@/lib/prompts";
 import { createSearchPortfolioTool } from "@/lib/rag";
 
@@ -17,13 +17,13 @@ const openRouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
-    const { messages } = await req.json();
+    const { messages }: { messages: UIMessage[] } = await req.json();
 
     const model: any = openRouter(config["LLM_MODEL_NAME"]);
     const result = streamText({
         model,
         system: createSystemPrompt(),
-		messages,
+		messages: await convertToModelMessages(messages),
         tools: {
             searchPortfolio: createSearchPortfolioTool(hf, qdrant)
         },
@@ -34,8 +34,8 @@ export async function POST(req: Request) {
 				},
 			},
 		},
-		maxSteps: 5,
+		stopWhen: stepCountIs(5),
 	});
 
-	return result.toDataStreamResponse();
+	return result.toUIMessageStreamResponse();
 }

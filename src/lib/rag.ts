@@ -1,5 +1,6 @@
 import { InferenceClient } from "@huggingface/inference";
 import { QdrantClient } from "@qdrant/js-client-rest";
+import { tool } from "ai";
 import { z } from "zod";
 import config from "config.json";
 
@@ -13,9 +14,9 @@ export function createSearchPortfolioTool(
   hf: InferenceClient,
   qdrant: QdrantClient
 ) {
-  return {
+  return tool({
     description: "Look up projects in Jordan's portfolio.",
-    parameters: z.object({
+    inputSchema: z.object({
       query: z.string().describe("The search keyword or phrase."),
     }),
     execute: async ({ query }: { query: string }): Promise<string[] | string> => {
@@ -43,5 +44,5 @@ export function createSearchPortfolioTool(
         return "Error searching the portfolio. Please try again later.";
       }
     },
-  };
+  });
 }

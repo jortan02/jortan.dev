@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { motion } from "framer-motion";
-import { Ban, ChevronRight, Code2, Loader2, Terminal } from "lucide-react";
+import { Ban, ChevronRight, Code2, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -11,7 +11,6 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { FilePreview } from "@/components/ui/file-preview";
 import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 
 const chatBubbleVariants = cva(
@@ -56,41 +55,24 @@ const chatBubbleVariants = cva(
 
 type Animation = VariantProps<typeof chatBubbleVariants>["animation"];
 
-interface Attachment {
-	name?: string;
-	contentType?: string;
-	url: string;
-}
+export type ToolPartState =
+	| "input-streaming"
+	| "input-available"
+	| "output-available"
+	| "output-error";
 
-interface PartialToolCall {
-	state: "partial-call";
-	toolName: string;
+export interface ToolPart {
+	type: `tool-${string}`;
+	toolCallId: string;
+	state: ToolPartState;
+	input?: unknown;
+	output?: unknown;
+	errorText?: string;
 }
-
-interface ToolCall {
-	state: "call";
-	toolName: string;
-}
-
-interface ToolResult {
-	state: "result";
-	toolName: string;
-	result: {
-		__cancelled?: boolean;
-		[key: string]: any;
-	};
-}
-
-type ToolInvocation = PartialToolCall | ToolCall | ToolResult;
 
 interface ReasoningPart {
 	type: "reasoning";
-	reasoning: string;
-}
-
-interface ToolInvocationPart {
-	type: "tool-invocation";
-	toolInvocation: ToolInvocation;
+	text: string;
 }
 
 interface TextPart {
@@ -98,21 +80,13 @@ interface TextPart {
 	text: string;
 }
 
-// For compatibility with AI SDK types, not used
-interface SourcePart {
-	type: "source";
-}
-
-type MessagePart = TextPart | ReasoningPart | ToolInvocationPart | SourcePart;
+type MessagePart = TextPart | ReasoningPart | ToolPart;
 
 export interface Message {
 	id: string;
-	role: "user" | "assistant" | (string & {});
-	content: string;
+	role: "system" | "user" | "assistant";
+	parts: MessagePart[];
 	createdAt?: Date;
-	experimental_attachments?: Attachment[];
-	toolInvocations?: ToolInvocation[];
-	parts?: MessagePart[];
 }
 
 export interface ChatMessageProps extends Message {
@@ -121,46 +95,41 @@ export interface ChatMessageProps extends Message {
 	actions?: React.ReactNode;
 }
 
+export function textFromParts(parts: MessagePart[]): string {
+	return parts
+		.filter((part): part is TextPart => part.type === "text")
+		.map((part) => part.text)
+		.join("");
+}
+
 export const ChatMessage: React.FC<ChatMessageProps> = ({
 	role,
-	content,
+	parts,
 	createdAt,
 	showTimeStamp = false,
 	animation = "scale",
 	actions,
-	experimental_attachments,
-	toolInvocations,
-	parts,
 }) => {
-	const files = useMemo(() => {
-		return experimental_attachments?.map((attachment) => {
-			const dataArray = dataUrlToUint8Array(attachment.url);
-			const file = new File([dataArray], attachment.name ?? "Unknown");
-			return file;
-		});
-	}, [experimental_attachments]);
-
-	// Group consecutive tool calls together to render them in a single block
+	// Group consecutive tool parts together to render them in a single block
 	const processedParts = useMemo(() => {
-		if (!parts) return [];
 		const result: (
 			| MessagePart
-			| { type: "tool-group"; toolInvocations: ToolInvocation[] }
+			| { type: "group"; toolParts: ToolPart[] }
 		)[] = [];
 
 		for (const part of parts) {
 			const lastPart = result[result.length - 1];
 
 			if (
-				part.type === "tool-invocation" &&
+				part.type.startsWith("tool-") &&
 				lastPart &&
-				lastPart.type === "tool-group"
+				lastPart.type === "group"
 			) {
-				lastPart.toolInvocations.push(part.toolInvocation);
-			} else if (part.type === "tool-invocation") {
+				lastPart.toolParts.push(part as ToolPart);
+			} else if (part.type.startsWith("tool-")) {
 				result.push({
-					type: "tool-group",
-					toolInvocations: [part.toolInvocation],
+					type: "group",
+					toolParts: [part as ToolPart],
 				});
 			} else {
 				result.push(part);
@@ -184,16 +153,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 					isUser ? "items-end" : "items-start"
 				)}
 			>
-				{files ? (
-					<div className="mb-1 flex flex-wrap gap-2">
-						{files.map((file, index) => {
-							return <FilePreview file={file} key={index} />;
-						})}
-					</div>
-				) : null}
-
 				<div className={cn(chatBubbleVariants({ isUser, animation }))}>
-					<MarkdownRenderer>{content}</MarkdownRenderer>
+					<MarkdownRenderer>{textFromParts(parts)}</MarkdownRenderer>
 				</div>
 
 				{showTimeStamp && createdAt ? (
@@ -212,99 +173,60 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 		);
 	}
 
-	if (parts && parts.length > 0) {
-		return (
-			<div className="flex w-full flex-col items-start">
-				{processedParts.map((part, index) => {
-					const isLastPart = index === processedParts.length - 1;
-
-					if (part.type === "text") {
-						return (
-							<div
-								className={cn("w-full", !isLastPart && "mb-2")}
-								key={`text-${index}`}
-							>
-								<div
-									className={cn(
-										chatBubbleVariants({
-											isUser,
-											animation,
-										})
-									)}
-								>
-									<MarkdownRenderer>
-										{part.text}
-									</MarkdownRenderer>
-									{actions ? (
-										<div className="absolute -bottom-4 right-2 flex space-x-1 rounded-lg border bg-background p-1 text-foreground opacity-0 transition-opacity group-hover/message:opacity-100">
-											{actions}
-										</div>
-									) : null}
-								</div>
-							</div>
-						);
-					}
-					if (part.type === "reasoning") {
-						return (
-							<div
-								key={`reasoning-${index}`}
-								className={cn(!isLastPart && "mb-2")}
-							>
-								<ReasoningBlock part={part} />
-							</div>
-						);
-					}
-					if (part.type === "tool-group") {
-						return (
-							<div
-								key={`tool-group-${index}`}
-								className={cn(!isLastPart && "mb-2")}
-							>
-								<ToolCall
-									toolInvocations={part.toolInvocations}
-								/>
-							</div>
-						);
-					}
-					return null;
-				})}
-				{showTimeStamp && createdAt && (
-					<time
-						dateTime={createdAt.toISOString()}
-						className={cn(
-							"mt-1 block px-1 text-xs opacity-50",
-							animation !== "none" &&
-								"duration-500 animate-in fade-in-0"
-						)}
-					>
-						{formattedTime}
-					</time>
-				)}
-			</div>
-		);
-	}
-
-	if (toolInvocations && toolInvocations.length > 0) {
-		return <ToolCall toolInvocations={toolInvocations} />;
-	}
-
 	return (
-		<div
-			className={cn(
-				"flex flex-col",
-				isUser ? "items-end" : "items-start"
-			)}
-		>
-			<div className={cn(chatBubbleVariants({ isUser, animation }))}>
-				<MarkdownRenderer>{content}</MarkdownRenderer>
-				{actions ? (
-					<div className="absolute -bottom-4 right-2 flex space-x-1 rounded-lg border bg-background p-1 text-foreground opacity-0 transition-opacity group-hover/message:opacity-100">
-						{actions}
-					</div>
-				) : null}
-			</div>
+		<div className="flex w-full flex-col items-start">
+			{processedParts.map((part, index) => {
+				const isLastPart = index === processedParts.length - 1;
 
-			{showTimeStamp && createdAt ? (
+				if (part.type === "text") {
+					return (
+						<div
+							className={cn("w-full", !isLastPart && "mb-2")}
+							key={`text-${index}`}
+						>
+							<div
+								className={cn(
+									chatBubbleVariants({
+										isUser,
+										animation,
+									})
+								)}
+							>
+								<MarkdownRenderer>
+									{part.text}
+								</MarkdownRenderer>
+								{actions ? (
+									<div className="absolute -bottom-4 right-2 flex space-x-1 rounded-lg border bg-background p-1 text-foreground opacity-0 transition-opacity group-hover/message:opacity-100">
+										{actions}
+									</div>
+								) : null}
+							</div>
+						</div>
+					);
+				}
+				if (part.type === "reasoning") {
+					return (
+						<div
+							key={`reasoning-${index}`}
+							className={cn(!isLastPart && "mb-2")}
+						>
+							<ReasoningBlock part={part} />
+						</div>
+					);
+				}
+				if (part.type === "group") {
+					return (
+						<div
+							key={`tool-group-${index}`}
+							className={cn(!isLastPart && "mb-2")}
+						>
+							<ToolCall toolParts={part.toolParts} />
+						</div>
+					);
+				}
+				return null;
+			})}
+			{showTimeStamp && createdAt && (
 				<time
 					dateTime={createdAt.toISOString()}
 					className={cn(
@@ -315,16 +237,10 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 				>
 					{formattedTime}
 				</time>
-			) : null}
+			)}
 		</div>
 	);
 };
-
-function dataUrlToUint8Array(data: string) {
-	const base64 = data.split(",")[1];
-	const buf = Buffer.from(base64, "base64");
-	return new Uint8Array(buf);
-}
 
 const ReasoningBlock = ({ part }: { part: ReasoningPart }) => {
 	const [isOpen, setIsOpen] = useState(false);
@@ -360,7 +276,7 @@ const ReasoningBlock = ({ part }: { part: ReasoningPart }) => {
 					>
 						<div className="p-2">
 							<div className="whitespace-pre-wrap text-xs">
-								{part.reasoning}
+								{part.text}
 							</div>
 						</div>
 					</motion.div>
@@ -370,19 +286,22 @@ const ReasoningBlock = ({ part }: { part: ReasoningPart }) => {
 	);
 };
 
-function ToolCall({
-	toolInvocations,
-}: Pick<ChatMessageProps, "toolInvocations">) {
-	if (!toolInvocations?.length) return null;
+function toolNameOf(part: ToolPart): string {
+	return part.type.slice("tool-".length);
+}
 
-	const runningInvocations = toolInvocations.filter(
-		(inv) => inv.state === "call" || inv.state === "partial-call"
+function ToolCall({ toolParts }: { toolParts: ToolPart[] }) {
+	if (!toolParts.length) return null;
+
+	const runningParts = toolParts.filter(
+		(part) =>
+			part.state === "input-streaming" || part.state === "input-available"
 	);
 
 	// If any tool is running, display the "in-progress" state.
-	if (runningInvocations.length > 0) {
-		const totalTools = toolInvocations.length;
-		const firstToolName = runningInvocations[0].toolName;
+	if (runningParts.length > 0) {
+		const totalTools = toolParts.length;
+		const firstToolName = toolNameOf(runningParts[0]);
 		const remainingTools = totalTools - 1;
 
 		return (
@@ -405,7 +324,7 @@ function ToolCall({
 							Calling{" "}
 							<span className="font-mono">
 								{"`"}
-								{toolInvocations[0].toolName}
+								{toolNameOf(toolParts[0])}
 								{"`"}
 							</span>
 							...
@@ -417,11 +336,13 @@ function ToolCall({
 	}
 
 	// If no tools are running, show a consolidated "completed" or "cancelled" message.
-	const cancelledTools = toolInvocations.filter(
-		(inv) => inv.state === "result" && inv.result.__cancelled
+	const cancelledTools = toolParts.filter(
+		(part) =>
+			part.state === "output-available" &&
+			(part.output as { __cancelled?: boolean } | undefined)?.__cancelled
 	).length;
-	const totalTools = toolInvocations.length;
-	const firstToolName = toolInvocations[0].toolName;
+	const totalTools = toolParts.length;
+	const firstToolName = toolNameOf(toolParts[0]);
 	const remainingTools = totalTools - 1;
 
 	// All tools were cancelled

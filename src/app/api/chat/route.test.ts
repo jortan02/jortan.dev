@@ -21,11 +21,13 @@ vi.mock('@openrouter/ai-sdk-provider', () => ({
 }));
 
 vi.mock('ai', async () => {
+  const actual = await vi.importActual<typeof import('ai')>('ai');
   return {
+    ...actual,
     streamText: vi.fn().mockImplementation(({ messages }) => {
-      // Return a minimal mock that provides toDataStreamResponse()
+      // Return a minimal mock that provides toUIMessageStreamResponse()
       return {
-        toDataStreamResponse: () => new Response('mock-stream', { status: 200 }),
+        toUIMessageStreamResponse: () => new Response('mock-stream', { status: 200 }),
       } as any;
     }),
   };
@@ -43,7 +45,9 @@ describe('POST /api/chat', () => {
   it('returns a Response and status 200', async () => {
     const req = new Request('http://localhost/api/chat', {
       method: 'POST',
-      body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
+      body: JSON.stringify({
+        messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+      }),
       headers: { 'content-type': 'application/json' },
     });
 

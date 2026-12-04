@@ -7,13 +7,15 @@ vi.mock('@huggingface/inference', () => ({
   })),
 }));
 
-vi.mock('@qdrant/js-client-rest', () => ({
-  QdrantClient: vi.fn().mockImplementation(() => ({
-    search: vi.fn().mockResolvedValue([
-      { payload: { page_content: 'Project A' } },
-      { payload: { page_content: 'Project B' } },
-    ]),
-  })),
+vi.mock('@/lib/db', () => ({
+  default: {
+    query: vi.fn().mockResolvedValue({
+      rows: [
+        { page_content: 'Project A' },
+        { page_content: 'Project B' },
+      ],
+    }),
+  },
 }));
 
 vi.mock('@openrouter/ai-sdk-provider', () => ({

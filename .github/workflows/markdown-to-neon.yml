@@ -1,4 +1,4 @@
-name: Sync Markdown to Qdrant
+name: Sync Markdown to Neon
 
 on:
   push:
@@ -24,7 +24,6 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run sync script
-        run: python scripts/markdown_to_qdrant.py
+        run: python scripts/markdown_to_neon.py
         env:
-          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
-          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

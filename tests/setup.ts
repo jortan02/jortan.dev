@@ -13,8 +13,7 @@ vi.mock('next/font/google', () => ({
 
 // Polyfill: Next.js may read these environment variables in API tests
 process.env.HUGGINGFACE_API_KEY ||= 'test-hf';
-process.env.QDRANT_URL ||= 'http://localhost:6333';
-process.env.QDRANT_API_KEY ||= 'test-qdrant';
+process.env.DATABASE_URL ||= 'postgres://test:test@localhost:5432/test';
 process.env.OPENROUTER_API_KEY ||= 'test-openrouter';
 
 // Stub fetch if needed by tests (jsdom has fetch by default in Vitest >= v3)

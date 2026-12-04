@@ -1,17 +1,13 @@
 import { InferenceClient } from "@huggingface/inference";
-import { QdrantClient } from "@qdrant/js-client-rest";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText, stepCountIs } from "ai";
 import config from "config.json";
 import { NextResponse } from 'next/server';
 import { createSystemPrompt } from "@/lib/prompts";
 import { createSearchPortfolioTool } from "@/lib/rag";
+import db from "@/lib/db";
 
 const hf = new InferenceClient(process.env.HUGGINGFACE_API_KEY);
-const qdrant = new QdrantClient({
-    url: process.env.QDRANT_URL,
-    apiKey: process.env.QDRANT_API_KEY,
-});
 const openRouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
 
 export const maxDuration = 30;
@@ -26,7 +22,7 @@ export async function POST(req: Request) {
         system: createSystemPrompt(),
         messages,
         tools: {
-            searchPortfolio: createSearchPortfolioTool(hf, qdrant)
+            searchPortfolio: createSearchPortfolioTool(hf, db)
         },
 		providerOptions: {
 			openrouter: {

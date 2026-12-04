@@ -1,5 +1,5 @@
 import { InferenceClient } from "@huggingface/inference";
-import { QdrantClient } from "@qdrant/js-client-rest";
+import { Pool } from "pg";
 import { tool } from "ai";
 import { z } from "zod";
 import config from "config.json";
@@ -7,12 +7,12 @@ import config from "config.json";
 /**
  * Creates the searchPortfolio tool with its full definition and execution logic.
  * @param hf - The Hugging Face Inference Client instance.
- * @param qdrant - The Qdrant Client instance.
+ * @param db - The Postgres connection pool.
  * @returns The complete tool definition for the Vercel AI SDK.
  */
 export function createSearchPortfolioTool(
   hf: InferenceClient,
-  qdrant: QdrantClient
+  db: Pool
 ) {
   return tool({
     description: "Look up projects in Jordan's portfolio.",
@@ -26,19 +26,12 @@ export function createSearchPortfolioTool(
           inputs: query,
         })) as number[];
 
-        const searchResults = await qdrant.search(
-          config["COLLECTION_NAME"],
-          {
-            vector: embedding,
-            limit: 5,
-          }
+        const { rows } = await db.query(
+          `SELECT page_content FROM ${config["TABLE_NAME"]} ORDER BY embedding <=> $1::vector LIMIT 5`,
+          [`[${embedding.join(",")}]`]
         );
 
-        const contexts = searchResults.map(
-          (result) => (result.payload?.page_content as string) || ""
-        );
-
-        return contexts;
+        return rows.map((row) => row.page_content as string);
       } catch (error) {
         console.error(error);
         return "Error searching the portfolio. Please try again later.";

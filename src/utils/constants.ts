@@ -5,4 +5,4 @@ export const contactInfo = {
 };
 
 export const bioText =
-	"Hi, my name is Jordan. I am a recent BS/MS Computer Science graduate from the University of Utah. I enjoy building intelligent systems, from LLM tools to computer vision pipelines, as well as web and mobile apps.";
+	"Hi, my name is Jordan. I have a background in Computer Science from the University of Utah, where I earned both my BS and MS. I enjoy building intelligent systems, from LLM tools to computer vision pipelines, as well as web and mobile apps.";

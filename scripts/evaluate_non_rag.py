@@ -30,7 +30,7 @@ judge_llm_langchain = ChatOpenAI(
 judge_llm = LangchainLLMWrapper(judge_llm_langchain)
 
 embeddings_model_langchain = HuggingFaceEmbeddings(
-    model_name=config["EMBEDDING_MODEL_NAME"]
+    model_name=config["JUDGE_EMBEDDING_MODEL_NAME"]
 )
 embeddings_model = LangchainEmbeddingsWrapper(embeddings_model_langchain)
 

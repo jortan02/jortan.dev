@@ -1,6 +1,6 @@
 interface PromptSuggestionsProps {
 	label: string;
-	append: (message: { role: "user"; content: string }) => void;
+	append: (message: { text: string }) => void;
 	suggestions: string[];
 }
 
@@ -17,7 +17,7 @@ export function PromptSuggestions({
 					<button
 						key={suggestion}
 						onClick={() =>
-							append({ role: "user", content: suggestion })
+							append({ text: suggestion })
 						}
 						className="h-max flex-1 rounded-xl border bg-background p-4 hover:bg-muted"
 					>

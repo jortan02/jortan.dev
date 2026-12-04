@@ -1,10 +1,11 @@
-qdrant-client
+psycopg2-binary
+requests
 markdown
 transformers
 langchain
 langchain-community
 langchain-huggingface
-langchain-qdrant
+sentence-transformers
 beautifulsoup4
 python-dotenv
 ragas

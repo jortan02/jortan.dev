@@ -1,12 +1,6 @@
 import { POST } from './route';
 
 // Mock external SDKs used by the route
-vi.mock('@huggingface/inference', () => ({
-  InferenceClient: vi.fn().mockImplementation(() => ({
-    featureExtraction: vi.fn().mockResolvedValue([0.1, 0.2, 0.3]),
-  })),
-}));
-
 vi.mock('@/lib/db', () => ({
   default: {
     query: vi.fn().mockResolvedValue({
@@ -19,13 +13,18 @@ vi.mock('@/lib/db', () => ({
 }));
 
 vi.mock('@openrouter/ai-sdk-provider', () => ({
-  createOpenRouter: vi.fn().mockReturnValue(() => ({ id: 'mock-model' })),
+  createOpenRouter: vi.fn().mockReturnValue(
+    Object.assign(() => ({ id: 'mock-model' }), {
+      textEmbeddingModel: vi.fn().mockReturnValue({ id: 'mock-embedding-model' }),
+    })
+  ),
 }));
 
 vi.mock('ai', async () => {
   const actual = await vi.importActual<typeof import('ai')>('ai');
   return {
     ...actual,
+    embed: vi.fn().mockResolvedValue({ embedding: [0.1, 0.2, 0.3] }),
     streamText: vi.fn().mockImplementation(({ messages }) => {
       // Return a minimal mock that provides toUIMessageStreamResponse()
       return {

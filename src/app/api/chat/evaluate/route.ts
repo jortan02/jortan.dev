@@ -1,4 +1,3 @@
-import { InferenceClient } from "@huggingface/inference";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText, stepCountIs } from "ai";
 import config from "config.json";
@@ -7,8 +6,8 @@ import { createSystemPrompt } from "@/lib/prompts";
 import { createSearchPortfolioTool } from "@/lib/rag";
 import db from "@/lib/db";
 
-const hf = new InferenceClient(process.env.HUGGINGFACE_API_KEY);
 const openRouter = createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY });
+const embeddingModel = openRouter.textEmbeddingModel(config["EMBEDDING_MODEL_NAME"]);
 
 export const maxDuration = 30;
 
@@ -22,7 +21,7 @@ export async function POST(req: Request) {
         system: createSystemPrompt(),
         messages,
         tools: {
-            searchPortfolio: createSearchPortfolioTool(hf, db)
+            searchPortfolio: createSearchPortfolioTool(embeddingModel, db)
         },
 		providerOptions: {
 			openrouter: {

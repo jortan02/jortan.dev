@@ -12,7 +12,6 @@ vi.mock('next/font/google', () => ({
 }));
 
 // Polyfill: Next.js may read these environment variables in API tests
-process.env.HUGGINGFACE_API_KEY ||= 'test-hf';
 process.env.DATABASE_URL ||= 'postgres://test:test@localhost:5432/test';
 process.env.OPENROUTER_API_KEY ||= 'test-openrouter';
 

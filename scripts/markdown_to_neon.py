@@ -1,6 +1,6 @@
 from dotenv import load_dotenv
-from langchain_huggingface.embeddings import HuggingFaceEmbeddings
 import psycopg2
+import requests
 import glob
 import os
 import json
@@ -10,9 +10,16 @@ config = json.load(open("config.json"))
 
 load_dotenv(".env.local")
 
-embedding_model = HuggingFaceEmbeddings(
-    model_name=config["EMBEDDING_MODEL_NAME"]
-)
+
+def embed_documents(texts):
+    response = requests.post(
+        "https://openrouter.ai/api/v1/embeddings",
+        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"},
+        json={"model": config["EMBEDDING_MODEL_NAME"], "input": texts},
+    )
+    response.raise_for_status()
+    data = response.json()["data"]
+    return [item["embedding"] for item in sorted(data, key=lambda item: item["index"])]
 
 # --- Semantic Chunking and Processing ---
 
@@ -71,7 +78,7 @@ for md_path in glob.glob(f"{config['SOURCE_DIR']}/*.md"):
 
 # --- Embed and upload the semantically chunked documents to Neon ---
 
-embeddings = embedding_model.embed_documents(all_texts)
+embeddings = embed_documents(all_texts)
 
 conn = psycopg2.connect(os.environ["DATABASE_URL"])
 try:

@@ -1,17 +1,16 @@
-import { InferenceClient } from "@huggingface/inference";
 import { Pool } from "pg";
-import { tool } from "ai";
+import { embed, tool, type EmbeddingModel } from "ai";
 import { z } from "zod";
 import config from "config.json";
 
 /**
  * Creates the searchPortfolio tool with its full definition and execution logic.
- * @param hf - The Hugging Face Inference Client instance.
+ * @param embeddingModel - The embedding model used to embed the search query.
  * @param db - The Postgres connection pool.
  * @returns The complete tool definition for the Vercel AI SDK.
  */
 export function createSearchPortfolioTool(
-  hf: InferenceClient,
+  embeddingModel: EmbeddingModel,
   db: Pool
 ) {
   return tool({
@@ -21,10 +20,10 @@ export function createSearchPortfolioTool(
     }),
     execute: async ({ query }: { query: string }): Promise<string[] | string> => {
       try {
-        const embedding = (await hf.featureExtraction({
-          model: config["EMBEDDING_MODEL_NAME"],
-          inputs: query,
-        })) as number[];
+        const { embedding } = await embed({
+          model: embeddingModel,
+          value: query,
+        });
 
         const { rows } = await db.query(
           `SELECT page_content FROM ${config["TABLE_NAME"]} ORDER BY embedding <=> $1::vector LIMIT 5`,

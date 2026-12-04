@@ -27,3 +27,4 @@ jobs:
         run: python scripts/markdown_to_neon.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
